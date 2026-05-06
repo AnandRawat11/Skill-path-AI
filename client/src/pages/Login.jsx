@@ -16,7 +16,7 @@ const Login = () => {
         setLoading(true);
         setError('');
         try {
-            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
             const { data } = await axios.post(`${API_BASE}/auth/login`, formData);
             localStorage.setItem('userInfo', JSON.stringify(data));
             navigate('/dashboard');

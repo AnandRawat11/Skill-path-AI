@@ -1,667 +1,442 @@
-import React, { useState, useEffect, useRef, useMemo, Suspense } from 'react';
-import { motion, useScroll, useTransform } from 'framer-motion';
+import React, { useState, useEffect, useRef } from 'react';
+import { motion, useInView, useAnimation } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { 
-    Bot, Sparkles, Target, Zap, ChevronRight, CheckCircle2, 
-    Brain, MessageSquare, BookOpen, LayoutDashboard, 
-    Trophy, Lightbulb, Rocket, Users, Github, Twitter, 
-    Linkedin, Play, ArrowRight, Cpu, Network, LineChart,
-    Menu, X
+import {
+    Bot, Sparkles, Target, CheckCircle2,
+    Brain, MessageSquare, BookOpen, LayoutDashboard,
+    Trophy, Rocket, Users, ArrowRight, Cpu, Network, LineChart,
+    Zap, Shield, Star, TrendingUp
 } from 'lucide-react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import * as THREE from 'three';
 
-// 3D Floating Particles Background Component
-const FloatingNetwork = () => {
-    const pointsRef = useRef();
-    const linesRef = useRef();
-    
-    // Create particles with positions
-    const particleCount = 80;
-    const connectionDistance = 2.5;
-    
-    const [positions, velocities] = useMemo(() => {
-        const pos = new Float32Array(particleCount * 3);
-        const vel = [];
-        
-        for (let i = 0; i < particleCount; i++) {
-            pos[i * 3] = (Math.random() - 0.5) * 15;
-            pos[i * 3 + 1] = (Math.random() - 0.5) * 10;
-            pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
-            
-            vel.push({
-                x: (Math.random() - 0.5) * 0.01,
-                y: (Math.random() - 0.5) * 0.01,
-                z: (Math.random() - 0.5) * 0.01
-            });
+/* ─────────────────────────────────────────────
+   Fog Background
+───────────────────────────────────────────── */
+const FogBackground = () => (
+    <div className="absolute inset-0 z-0 overflow-hidden" style={{ background: '#07071C' }}>
+        <div className="fog-blob fog-1" />
+        <div className="fog-blob fog-2" />
+        <div className="fog-blob fog-3" />
+        <div className="fog-blob fog-4" />
+    </div>
+);
+
+/* ─────────────────────────────────────────────
+   Animated Wave SVG Path (How It Works)
+───────────────────────────────────────────── */
+const WavePath = ({ inView }) => {
+    const pathRef = useRef(null);
+    const [length, setLength] = useState(0);
+
+    useEffect(() => {
+        if (pathRef.current) {
+            setLength(pathRef.current.getTotalLength());
         }
-        return [pos, vel];
     }, []);
-    
-    // Lines for connections
-    const linePositions = useMemo(() => {
-        return new Float32Array(particleCount * particleCount * 6); // Max possible lines
-    }, []);
-    
-    const lineColors = useMemo(() => {
-        return new Float32Array(particleCount * particleCount * 6);
-    }, []);
-    
-    useFrame((state) => {
-        if (!pointsRef.current) return;
-        
-        const posArray = pointsRef.current.geometry.attributes.position.array;
-        const time = state.clock.elapsedTime;
-        
-        // Update particle positions
-        for (let i = 0; i < particleCount; i++) {
-            posArray[i * 3] += velocities[i].x + Math.sin(time * 0.5 + i) * 0.002;
-            posArray[i * 3 + 1] += velocities[i].y + Math.cos(time * 0.3 + i) * 0.002;
-            posArray[i * 3 + 2] += velocities[i].z;
-            
-            // Boundary check
-            if (Math.abs(posArray[i * 3]) > 8) velocities[i].x *= -1;
-            if (Math.abs(posArray[i * 3 + 1]) > 5) velocities[i].y *= -1;
-            if (Math.abs(posArray[i * 3 + 2]) > 5) velocities[i].z *= -1;
-        }
-        
-        pointsRef.current.geometry.attributes.position.needsUpdate = true;
-        
-        // Update connections
-        if (linesRef.current) {
-            let lineIndex = 0;
-            const linePos = linesRef.current.geometry.attributes.position.array;
-            const lineCol = linesRef.current.geometry.attributes.color.array;
-            
-            for (let i = 0; i < particleCount; i++) {
-                for (let j = i + 1; j < particleCount; j++) {
-                    const dx = posArray[i * 3] - posArray[j * 3];
-                    const dy = posArray[i * 3 + 1] - posArray[j * 3 + 1];
-                    const dz = posArray[i * 3 + 2] - posArray[j * 3 + 2];
-                    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-                    
-                    if (dist < connectionDistance && lineIndex < linePos.length / 6) {
-                        // Line start
-                        linePos[lineIndex * 6] = posArray[i * 3];
-                        linePos[lineIndex * 6 + 1] = posArray[i * 3 + 1];
-                        linePos[lineIndex * 6 + 2] = posArray[i * 3 + 2];
-                        
-                        // Line end
-                        linePos[lineIndex * 6 + 3] = posArray[j * 3];
-                        linePos[lineIndex * 6 + 4] = posArray[j * 3 + 1];
-                        linePos[lineIndex * 6 + 5] = posArray[j * 3 + 2];
-                        
-                        // Color based on distance (cyan to purple)
-                        const alpha = 1 - (dist / connectionDistance);
-                        lineCol[lineIndex * 6] = 0.2 + alpha * 0.4;     // R
-                        lineCol[lineIndex * 6 + 1] = 0.8;               // G
-                        lineCol[lineIndex * 6 + 2] = 1;                 // B
-                        lineCol[lineIndex * 6 + 3] = 0.6;               // R
-                        lineCol[lineIndex * 6 + 4] = 0.2;               // G
-                        lineCol[lineIndex * 6 + 5] = 0.8 + alpha * 0.2; // B
-                        
-                        lineIndex++;
-                    }
-                }
-            }
-            
-            // Hide unused lines
-            for (let i = lineIndex * 6; i < linePos.length; i++) {
-                linePos[i] = 0;
-            }
-            
-            linesRef.current.geometry.attributes.position.needsUpdate = true;
-            linesRef.current.geometry.attributes.color.needsUpdate = true;
-        }
-    });
-    
+
     return (
-        <>
-            {/* Particles */}
-            <points ref={pointsRef}>
-                <bufferGeometry>
-                    <bufferAttribute
-                        attach="attributes-position"
-                        count={particleCount}
-                        array={positions}
-                        itemSize={3}
-                    />
-                </bufferGeometry>
-                <pointsMaterial
-                    size={0.15}
-                    color="#00d4ff"
-                    transparent
-                    opacity={0.8}
-                    sizeAttenuation
-                    blending={THREE.AdditiveBlending}
+        <svg
+            className="absolute top-0 left-0 w-full h-full pointer-events-none"
+            viewBox="0 0 1200 200"
+            fill="none"
+            preserveAspectRatio="none"
+            style={{ zIndex: 0 }}
+        >
+            <defs>
+                <linearGradient id="waveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#6366F1" />
+                    <stop offset="50%" stopColor="#A78BFA" />
+                    <stop offset="100%" stopColor="#7C3AED" />
+                </linearGradient>
+                <filter id="glow">
+                    <feGaussianBlur stdDeviation="3" result="coloredBlur" />
+                    <feMerge>
+                        <feMergeNode in="coloredBlur" />
+                        <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                </filter>
+            </defs>
+            {/* Shadow/glow path */}
+            <path
+                d="M 120 160 C 240 160, 240 40, 400 40 C 560 40, 560 160, 720 160 C 880 160, 880 40, 1080 40"
+                stroke="rgba(99,102,241,0.15)"
+                strokeWidth="6"
+                fill="none"
+                strokeLinecap="round"
+            />
+            {/* Animated main path */}
+            <motion.path
+                ref={pathRef}
+                d="M 120 160 C 240 160, 240 40, 400 40 C 560 40, 560 160, 720 160 C 880 160, 880 40, 1080 40"
+                stroke="url(#waveGrad)"
+                strokeWidth="2.5"
+                fill="none"
+                strokeLinecap="round"
+                filter="url(#glow)"
+                initial={{ pathLength: 0, opacity: 0 }}
+                animate={inView ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+                transition={{ duration: 1.8, ease: 'easeInOut', delay: 0.3 }}
+            />
+            {/* Travelling dot */}
+            {inView && length > 0 && (
+                <motion.circle
+                    r="5"
+                    fill="#818CF8"
+                    filter="url(#glow)"
+                    initial={{ offsetDistance: '0%', opacity: 1 }}
+                    animate={{ offsetDistance: '100%', opacity: [1, 1, 0] }}
+                    transition={{ duration: 1.8, ease: 'easeInOut', delay: 0.3 }}
+                    style={{
+                        offsetPath: "path('M 120 160 C 240 160, 240 40, 400 40 C 560 40, 560 160, 720 160 C 880 160, 880 40, 1080 40')",
+                        offsetRotate: '0deg',
+                    }}
                 />
-            </points>
-            
-            {/* Connection Lines */}
-            <lineSegments ref={linesRef}>
-                <bufferGeometry>
-                    <bufferAttribute
-                        attach="attributes-position"
-                        count={particleCount * particleCount * 2}
-                        array={linePositions}
-                        itemSize={3}
-                    />
-                    <bufferAttribute
-                        attach="attributes-color"
-                        count={particleCount * particleCount * 2}
-                        array={lineColors}
-                        itemSize={3}
-                    />
-                </bufferGeometry>
-                <lineBasicMaterial
-                    vertexColors
-                    transparent
-                    opacity={0.3}
-                    blending={THREE.AdditiveBlending}
-                />
-            </lineSegments>
-            
-            {/* Ambient Light */}
-            <ambientLight intensity={0.5} />
-            <pointLight position={[10, 10, 10]} intensity={1} color="#00d4ff" />
-            <pointLight position={[-10, -10, -10]} intensity={0.5} color="#8b5cf6" />
-        </>
+            )}
+        </svg>
     );
 };
 
+/* ─────────────────────────────────────────────
+   Landing Page
+───────────────────────────────────────────── */
 const Landing = () => {
     const navigate = useNavigate();
     const [scrolled, setScrolled] = useState(false);
-    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-    const { scrollYProgress } = useScroll();
-    
-    // Parallax effects
-    const y1 = useTransform(scrollYProgress, [0, 1], [0, -100]);
-    const y2 = useTransform(scrollYProgress, [0, 1], [0, -50]);
-    
+    const howRef = useRef(null);
+    const howInView = useInView(howRef, { once: true, margin: '-100px' });
+
     useEffect(() => {
-        const handleScroll = () => setScrolled(window.scrollY > 50);
-        window.addEventListener('scroll', handleScroll);
-        return () => window.removeEventListener('scroll', handleScroll);
+        const fn = () => setScrolled(window.scrollY > 50);
+        window.addEventListener('scroll', fn);
+        return () => window.removeEventListener('scroll', fn);
     }, []);
 
-    // Navigation items
+    const handleStart = () => navigate('/register');
+
+    /* ── shared data ───────────────────────── */
     const navItems = [
-        { name: 'Home', href: '#' },
-        { name: 'Features', href: '#features' },
-        { name: 'How It Works', href: '#how-it-works' },
-        { name: 'Projects', href: '#projects' },
-        { name: 'Community', href: '#community' },
+        { name: 'Home',         href: '#'            },
+        { name: 'Features',     href: '#features'    },
+        { name: 'How It Works', href: '#how-it-works'},
     ];
 
-    // How It Works steps
     const steps = [
         {
-            icon: <Target className="w-8 h-8" />,
-            title: "Define Your Goal",
-            desc: "Enter your dream career or skill you want to master",
-            color: "from-blue-500 to-cyan-500"
+            icon: <Target  className="w-7 h-7" />,
+            title: 'Define Your Goal',
+            desc: 'Enter your dream career or skill you want to master',
+            color: '#6366F1',
+            glow: 'rgba(99,102,241,0.5)',
+            pos: 'bottom', // below the line
         },
         {
-            icon: <Brain className="w-8 h-8" />,
-            title: "AI Assessment",
-            desc: "Our AI evaluates your current knowledge and experience",
-            color: "from-purple-500 to-pink-500"
+            icon: <Brain   className="w-7 h-7" />,
+            title: 'AI Assessment',
+            desc: 'Our AI evaluates your current knowledge and experience',
+            color: '#8B5CF6',
+            glow: 'rgba(139,92,246,0.5)',
+            pos: 'top',
         },
         {
-            icon: <Network className="w-8 h-8" />,
-            title: "Gap Analysis",
-            desc: "Identify exactly what you need to learn to reach your goal",
-            color: "from-cyan-500 to-blue-500"
+            icon: <Network className="w-7 h-7" />,
+            title: 'Gap Analysis',
+            desc: 'Identify exactly what you need to learn to reach your goal',
+            color: '#06B6D4',
+            glow: 'rgba(6,182,212,0.5)',
+            pos: 'bottom',
         },
         {
-            icon: <Rocket className="w-8 h-8" />,
-            title: "Your Roadmap",
-            desc: "Get a personalized learning path with resources and projects",
-            color: "from-pink-500 to-purple-500"
-        }
+            icon: <Rocket  className="w-7 h-7" />,
+            title: 'Your Roadmap',
+            desc: 'Get a personalized learning path with resources and projects',
+            color: '#A78BFA',
+            glow: 'rgba(167,139,250,0.5)',
+            pos: 'top',
+        },
     ];
 
-    // Core features
     const features = [
-        {
-            icon: <Brain className="w-6 h-6" />,
-            title: "AI Skill Gap Analyzer",
-            desc: "Deep analysis of your current skills vs. career requirements"
-        },
-        {
-            icon: <LayoutDashboard className="w-6 h-6" />,
-            title: "Personalized Roadmap",
-            desc: "Dynamic learning paths that adapt to your progress"
-        },
-        {
-            icon: <MessageSquare className="w-6 h-6" />,
-            title: "AI Mentor Chat",
-            desc: "24/7 AI tutor for explanations, hints, and motivation"
-        },
-        {
-            icon: <BookOpen className="w-6 h-6" />,
-            title: "Smart Resources",
-            desc: "Curated learning materials matched to your level"
-        },
-        {
-            icon: <Cpu className="w-6 h-6" />,
-            title: "Project-Based Learning",
-            desc: "Hands-on projects that build real-world portfolio"
-        },
-        {
-            icon: <LineChart className="w-6 h-6" />,
-            title: "Progress Dashboard",
-            desc: "Visual tracking of your skill development journey"
-        },
-        {
-            icon: <Trophy className="w-6 h-6" />,
-            title: "Skill Assessments",
-            desc: "Regular quizzes to validate your learning progress"
-        }
+        { icon: <Brain          className="w-6 h-6" />, title: 'AI Skill Gap Analyzer',  desc: 'Deep analysis of your current skills vs. career requirements', accent: '#6366F1', tag: 'Core AI' },
+        { icon: <LayoutDashboard className="w-6 h-6" />, title: 'Personalized Roadmap',   desc: 'Dynamic learning paths that adapt to your progress',           accent: '#8B5CF6', tag: 'Adaptive' },
+        { icon: <MessageSquare  className="w-6 h-6" />, title: 'AI Mentor Chat',          desc: '24/7 AI tutor for explanations, hints, and motivation',        accent: '#06B6D4', tag: '24/7' },
+        { icon: <BookOpen       className="w-6 h-6" />, title: 'Smart Resources',         desc: 'Curated learning materials matched to your level',             accent: '#10B981', tag: 'Curated' },
+        { icon: <Cpu            className="w-6 h-6" />, title: 'Project-Based Learning',  desc: 'Hands-on projects that build real-world portfolio',            accent: '#F59E0B', tag: 'Hands-on' },
+        { icon: <LineChart      className="w-6 h-6" />, title: 'Progress Dashboard',      desc: 'Visual tracking of your skill development journey',           accent: '#EC4899', tag: 'Insights' },
+        { icon: <Trophy         className="w-6 h-6" />, title: 'Skill Assessments',       desc: 'Regular quizzes to validate your learning progress',          accent: '#A78BFA', tag: 'Validate' },
     ];
 
-    // Future features with timeline dates
     const futureFeatures = [
-        {
-            date: "Q2 2026",
-            icon: <LineChart className="w-6 h-6" />,
-            title: "AI Career Predictor",
-            desc: "Predict your career trajectory based on current skills",
-            status: "In Development"
-        },
-        {
-            date: "Q3 2026",
-            icon: <CheckCircle2 className="w-6 h-6" />,
-            title: "AI Project Evaluator",
-            desc: "Get instant feedback on your portfolio projects",
-            status: "Planning"
-        },
-        {
-            date: "Q4 2026",
-            icon: <Users className="w-6 h-6" />,
-            title: "Interview Simulator",
-            desc: "Practice coding interviews with AI feedback",
-            status: "Research"
-        },
-        {
-            date: "Q1 2027",
-            icon: <BookOpen className="w-6 h-6" />,
-            title: "ATS Resume Builder",
-            desc: "AI-optimized resumes that pass screening systems",
-            status: "Upcoming"
-        },
-        {
-            date: "Q2 2027",
-            icon: <Rocket className="w-6 h-6" />,
-            title: "Job Platform Integration",
-            desc: "Direct connections to opportunities matching your skills",
-            status: "Future Scope"
-        }
+        { date: 'Q2 2026', icon: <TrendingUp  className="w-5 h-5" />, title: 'AI Career Predictor',     desc: 'Predict your career trajectory based on current skills',    status: 'In Development', color: '#6366F1' },
+        { date: 'Q3 2026', icon: <CheckCircle2 className="w-5 h-5" />, title: 'AI Project Evaluator',    desc: 'Get instant feedback on your portfolio projects',            status: 'Planning',        color: '#8B5CF6' },
+        { date: 'Q4 2026', icon: <Users        className="w-5 h-5" />, title: 'Interview Simulator',     desc: 'Practice coding interviews with AI feedback',               status: 'Research',        color: '#06B6D4' },
+        { date: 'Q1 2027', icon: <BookOpen     className="w-5 h-5" />, title: 'ATS Resume Builder',      desc: 'AI-optimized resumes that pass screening systems',          status: 'Upcoming',        color: '#10B981' },
+        { date: 'Q2 2027', icon: <Rocket       className="w-5 h-5" />, title: 'Job Platform Integration',desc: 'Direct connections to opportunities matching your skills',   status: 'Future Scope',    color: '#F59E0B' },
     ];
 
-    return (
-        <div className="min-h-screen bg-[#0B0F1A] text-white overflow-x-hidden font-sans selection:bg-cyan-500/30">
-            {/* Animated Background Elements */}
-            <div className="fixed inset-0 pointer-events-none overflow-hidden">
-                <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px] animate-pulse" />
-                <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-purple-600/20 rounded-full blur-[128px] animate-pulse delay-1000" />
-                <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-[150px]" />
-            </div>
+    /* ── style tokens ───────────────────────── */
+    const serif  = { fontFamily: '"DM Serif Display", serif', fontWeight: 400 };
+    const sans   = { fontFamily: '"Inter", sans-serif' };
+    const dimTxt = { color: 'rgba(255,255,255,0.45)', ...sans };
 
-            {/* Navigation */}
-            <motion.nav 
-                className={`fixed top-0 w-full z-50 transition-all duration-300 ${
-                    scrolled ? 'bg-[#0B0F1A]/90 backdrop-blur-xl border-b border-white/10' : 'bg-transparent'
-                }`}
-                initial={{ y: -100 }}
-                animate={{ y: 0 }}
-                transition={{ duration: 0.6 }}
+    /* ══════════════════════════════════════════
+       RENDER
+    ══════════════════════════════════════════ */
+    return (
+        <div className="min-h-screen text-white overflow-x-hidden selection:bg-indigo-500/30"
+             style={{ background: '#07071C', fontFamily: '"Inter", sans-serif' }}>
+
+            {/* ══ NAV ══════════════════════════════════ */}
+            <motion.nav
+                className="fixed top-0 w-full z-50 transition-all duration-300"
+                style={scrolled ? { background: 'rgba(7,7,28,0.88)', backdropFilter: 'blur(20px)', borderBottom: '1px solid rgba(255,255,255,0.07)' } : {}}
+                initial={{ y: -100 }} animate={{ y: 0 }} transition={{ duration: 0.6 }}
             >
-                <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-                    <div className="flex items-center gap-3 group cursor-pointer" onClick={() => navigate('/')}>
-                        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:shadow-blue-500/40 transition-all">
-                            <Bot className="w-6 h-6 text-white" />
-                        </div>
-                        <span className="text-2xl font-bold tracking-tight">
-                            SkillPath <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">AI</span>
+                <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+                    <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
+                        <img src="/favicon.svg" alt="SkillPath AI" style={{ width: 36, height: 36 }} />
+                        <span style={{ ...serif, fontSize: '1.4rem', letterSpacing: '-0.01em' }}>
+                            SkillPath{' '}
+                            <span style={{ background: 'linear-gradient(to right,#818CF8,#A78BFA)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>AI</span>
                         </span>
                     </div>
-                    
+
                     <div className="hidden md:flex items-center gap-8">
-                        {navItems.map((item) => (
-                            <a 
-                                key={item.name} 
-                                href={item.href}
-                                className="text-gray-400 hover:text-white transition-colors text-sm font-medium"
-                            >
+                        {navItems.map(item => (
+                            <a key={item.name} href={item.href}
+                               style={{ color: 'rgba(255,255,255,0.5)', ...sans, fontSize: '0.875rem', fontWeight: 500, transition: 'color 0.2s', textDecoration: 'none' }}
+                               onMouseEnter={e => e.target.style.color = '#fff'}
+                               onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.5)'}>
                                 {item.name}
                             </a>
                         ))}
                     </div>
 
-                    <div className="hidden md:flex items-center gap-4">
-                        <button 
-                            onClick={() => navigate('/login')} 
-                            className="hidden sm:block text-gray-300 hover:text-white transition-colors font-medium"
-                        >
-                            Login
-                        </button>
-                        <button
-                            onClick={() => navigate('/register')}
-                            className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-2.5 rounded-full font-semibold hover:shadow-lg hover:shadow-blue-500/25 transition-all hover:scale-105"
-                        >
-                            Get Started
-                        </button>
-                    </div>
-
-                    {/* Mobile Menu Button */}
-                    <div className="md:hidden flex items-center">
-                        <button 
-                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                            className="text-gray-300 hover:text-white p-2"
-                        >
-                            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-                        </button>
+                    <div className="flex items-center gap-4">
+                        <motion.button onClick={() => navigate('/login')}
+                                className="relative text-sm font-medium px-4 py-2 cursor-pointer group rounded-full overflow-hidden"
+                                style={{ color: 'rgba(255,255,255,0.6)', ...sans, background: 'transparent', border: '1px solid transparent' }}
+                                whileHover={{ color: '#fff', backgroundColor: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.1)' }}
+                                whileTap={{ scale: 0.95 }}>
+                            <span className="relative z-10 transition-colors duration-200">Login</span>
+                        </motion.button>
+                        <motion.button onClick={handleStart}
+                                className="relative overflow-hidden text-sm font-semibold px-6 py-2 rounded-full cursor-pointer group"
+                                style={{ ...sans, background: 'linear-gradient(135deg,#6366F1,#7C3AED)', boxShadow: '0 4px 15px rgba(99,102,241,0.3)', border: '1px solid rgba(255,255,255,0.1)' }}
+                                whileHover={{ scale: 1.05, boxShadow: '0 8px 25px rgba(124,58,237,0.5)' }}
+                                whileTap={{ scale: 0.95 }}>
+                            <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                            <motion.div
+                                className="absolute inset-0"
+                                style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.3) 50%, transparent 100%)', width: '100%', skewX: '-20deg' }}
+                                animate={{ left: ['-150%', '150%'] }}
+                                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+                            />
+                            <span className="relative z-10 text-white">Get Started</span>
+                        </motion.button>
                     </div>
                 </div>
-
-                {/* Mobile Menu Dropdown */}
-                {mobileMenuOpen && (
-                    <motion.div 
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        className="md:hidden bg-[#0B0F1A]/95 border-b border-white/10 backdrop-blur-xl px-6 py-4 flex flex-col gap-4"
-                    >
-                        {navItems.map((item) => (
-                            <a 
-                                key={item.name} 
-                                href={item.href}
-                                onClick={() => setMobileMenuOpen(false)}
-                                className="text-gray-400 hover:text-white transition-colors text-base font-medium py-2"
-                            >
-                                {item.name}
-                            </a>
-                        ))}
-                        <div className="border-t border-white/10 mt-2 pt-4 flex flex-col gap-3">
-                            <button 
-                                onClick={() => navigate('/login')} 
-                                className="w-full bg-white/5 border border-white/10 text-white py-3 rounded-xl font-medium"
-                            >
-                                Login
-                            </button>
-                            <button
-                                onClick={() => navigate('/register')}
-                                className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-3 rounded-xl font-semibold"
-                            >
-                                Get Started Free
-                            </button>
-                        </div>
-                    </motion.div>
-                )}
             </motion.nav>
 
-            {/* Hero Section - Centered Text with 3D Background */}
-            <section className="relative min-h-screen flex items-center justify-center pt-20 overflow-hidden">
-                {/* 3D Background Canvas */}
-                <div className="absolute inset-0 z-0">
-                    <Canvas
-                        camera={{ position: [0, 0, 8], fov: 60 }}
-                        dpr={[1, 1.5]}
-                        gl={{ antialias: true, alpha: true }}
-                        style={{ background: 'transparent' }}
-                    >
-                        <Suspense fallback={null}>
-                            <FloatingNetwork />
-                        </Suspense>
-                    </Canvas>
-                </div>
+            {/* ══ HERO ═════════════════════════════════ */}
+            <section className="relative min-h-screen flex flex-col items-center justify-center pt-24 pb-0 overflow-hidden">
+                <FogBackground />
+                <div className="absolute inset-0 z-10 pointer-events-none"
+                     style={{ background: 'radial-gradient(ellipse 90% 70% at 50% 50%, transparent 35%, rgba(7,7,28,0.75) 100%)' }} />
+                <div className="absolute bottom-0 left-0 right-0 z-10 pointer-events-none h-48"
+                     style={{ background: 'linear-gradient(to bottom, transparent, #07071C)' }} />
 
-                {/* Gradient Overlay for text readability */}
-                <div className="absolute inset-0 bg-gradient-to-b from-[#0B0F1A]/50 via-transparent to-[#0B0F1A] z-10 pointer-events-none" />
+                <div className="relative z-20 max-w-3xl mx-auto px-6 text-center flex flex-col items-center gap-7">
+                    <motion.div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border relative overflow-hidden"
+                                style={{ background: 'rgba(99,102,241,0.1)', borderColor: 'rgba(129,140,248,0.25)', backdropFilter: 'blur(10px)' }}
+                                initial={{ opacity: 0, y: -12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
+                        <motion.div className="absolute inset-0"
+                                    style={{ background: 'linear-gradient(90deg, transparent, rgba(129,140,248,0.3), transparent)', skewX: '-20deg' }}
+                                    animate={{ left: ['-100%', '200%'] }}
+                                    transition={{ duration: 3.5, repeat: Infinity, ease: 'linear' }} />
+                        <Sparkles className="w-3.5 h-3.5 relative z-10" style={{ color: '#818CF8' }} />
+                        <span className="relative z-10" style={{ ...sans, fontSize: '0.8rem', fontWeight: 500, color: 'rgba(255,255,255,0.65)' }}>
+                            The Future of Personalized Learning
+                        </span>
+                    </motion.div>
 
-                {/* Centered Content */}
-                <div className="relative z-20 max-w-5xl mx-auto px-6 text-center">
-                    <motion.div 
-                        className="space-y-8"
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                    >
-                        <motion.div 
-                            className="inline-flex items-center gap-2 bg-white/5 border border-white/10 px-4 py-2 rounded-full backdrop-blur-sm mx-auto"
-                            whileHover={{ scale: 1.05 }}
-                        >
-                            <Sparkles className="w-4 h-4 text-cyan-400" />
-                            <span className="text-sm font-medium text-gray-300">The Future of Personalized Learning</span>
-                        </motion.div>
+                    <motion.h1 style={{ ...serif, fontSize: 'clamp(2.8rem,7vw,5rem)', lineHeight: 1.08, letterSpacing: '-0.015em', color: '#fff' }}
+                               initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.1 }}>
+                        Learn Only What You<br />
+                        Need with{' '}
+                        <motion.span 
+                            style={{ 
+                                backgroundSize: '200% auto',
+                                backgroundImage: 'linear-gradient(45deg, #818CF8, #A78BFA, #6366F1, #818CF8)',
+                                WebkitBackgroundClip: 'text', 
+                                WebkitTextFillColor: 'transparent' 
+                            }}
+                            animate={{ backgroundPosition: ['0% center', '200% center'] }}
+                            transition={{ duration: 4, repeat: Infinity, ease: 'linear' }}>
+                            AI
+                        </motion.span>
+                    </motion.h1>
 
-                        <h1 className="text-4xl md:text-5xl lg:text-7xl font-bold leading-tight">
-                            Learn Only What You <br className="hidden md:block" />
-                            Need with{' '}
-                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-cyan-400 to-purple-400">
-                                AI
-                            </span>
-                        </h1>
+                    <motion.p style={{ ...sans, fontSize: '1.05rem', fontWeight: 300, color: 'rgba(255,255,255,0.48)', lineHeight: 1.7 }}
+                              initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.2 }}>
+                        Skip the noise. Learn exactly what you need to reach your goal.
+                    </motion.p>
 
-                        <p className="text-lg md:text-xl md:px-0 text-gray-400 max-w-3xl mx-auto leading-relaxed">
-                            SkillPath AI analyzes your current skills, detects gaps, and builds a personalized roadmap to help you reach your dream career faster.
-                        </p>
+                    <motion.div className="flex flex-wrap items-center justify-center gap-4"
+                                initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.3 }}>
+                        {/* Premium Primary Button */}
+                        <motion.button onClick={handleStart}
+                            className="relative flex items-center gap-2 px-9 py-4 rounded-full text-[15px] font-semibold text-white overflow-hidden group"
+                            style={{ 
+                                ...sans, 
+                                background: 'linear-gradient(90deg, rgba(99,102,241,1) 0%, rgba(124,58,237,1) 100%)',
+                                cursor: 'pointer',
+                                border: '1px solid rgba(255,255,255,0.15)'
+                            }}
+                            initial={{ boxShadow: '0 8px 32px -8px rgba(124,58,237, 0.6)' }}
+                            whileHover={{ scale: 1.03, boxShadow: '0 12px 40px -8px rgba(124,58,237, 0.8)' }}
+                            whileTap={{ scale: 0.97 }}>
+                            
+                            {/* Inner ambient glow on hover */}
+                            <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                            
+                            {/* Fast shimmer effect on hover, continuous slow shimmer normally */}
+                            <motion.div
+                                className="absolute inset-0 group-hover:hidden"
+                                style={{ background: 'linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%)', width: '100%', skewX: '-20deg' }}
+                                animate={{ left: ['-150%', '150%'] }}
+                                transition={{ duration: 3, repeat: Infinity, ease: 'easeInOut' }}
+                            />
+                            
+                            <span className="relative z-10 tracking-wide">Get Started Free</span>
+                            <ArrowRight className="w-4 h-4 relative z-10 group-hover:translate-x-1 transition-transform" />
+                        </motion.button>
 
-                        <div className="flex justify-center">
-                            <button
-                                onClick={() => navigate('/register')}
-                                className="group bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-2xl font-semibold hover:shadow-xl hover:shadow-blue-500/25 transition-all flex items-center justify-center gap-2 hover:scale-105"
-                            >
-                                Get Started Free
-                                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                            </button>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-4 text-sm text-gray-500 pt-4">
-                            <div className="flex -space-x-2">
-                                {[1,2,3,4].map((i) => (
-                                    <div key={i} className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 border-2 border-[#0B0F1A]" />
-                                ))}
+                        {/* Redesigned Ghost Button with Rotating Border Glow */}
+                        <motion.a href="#how-it-works"
+                            className="relative flex items-center gap-2 px-1 py-1 rounded-full text-[15px] font-medium text-white group overflow-hidden"
+                            style={{ ...sans, textDecoration: 'none', cursor: 'pointer' }}
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.97 }}>
+                            
+                            {/* Spinning Conic Gradient for Border Effect */}
+                            <motion.div className="absolute inset-[-100%] z-0"
+                                        style={{ background: 'conic-gradient(from 0deg, transparent 0 340deg, #A78BFA 360deg)' }}
+                                        animate={{ rotate: 360 }}
+                                        transition={{ duration: 3, repeat: Infinity, ease: "linear" }} />
+                            
+                            {/* Dark background inside */}
+                            <div className="relative z-10 px-8 py-3 rounded-full flex items-center gap-2 transition-colors duration-300 group-hover:bg-[#12122b]"
+                                 style={{ background: '#07071C' }}>
+                                <span>See How It Works</span>
+                                {/* Secondary glow behind text */}
+                                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none rounded-full"
+                                     style={{ background: 'radial-gradient(ellipse at center, rgba(124,58,237,0.15) 0%, transparent 80%)' }} />
                             </div>
-                            <p>Trusted by <span className="text-white font-semibold">10,000+</span> learners</p>
+                        </motion.a>
+                    </motion.div>
+
+                    <motion.div className="flex items-center gap-4 text-sm"
+                                style={{ color: 'rgba(255,255,255,0.35)', ...sans }}
+                                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+                        <div className="flex -space-x-2">
+                            {[1,2,3,4].map(i => (
+                                <div key={i} className="w-7 h-7 rounded-full border-2"
+                                     style={{ background: `linear-gradient(135deg,hsl(${230+i*15},80%,62%),hsl(${260+i*10},70%,57%))`, borderColor: '#07071C' }} />
+                            ))}
                         </div>
+                        Trusted by <span style={{ color: '#fff', fontWeight: 600 }}>&nbsp;10,000+&nbsp;</span> learners
                     </motion.div>
                 </div>
 
-                {/* Scroll Indicator */}
-                <motion.div 
-                    className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-20"
-                    animate={{ y: [0, 10, 0] }}
-                    transition={{ duration: 2, repeat: Infinity }}
-                >
-                    <div className="w-6 h-10 border-2 border-white/20 rounded-full flex justify-center pt-2">
-                        <div className="w-1 h-2 bg-cyan-400 rounded-full" />
-                    </div>
+                {/* Glowing shelf with pulse animation */}
+                <motion.div className="relative z-20 w-full mt-20 flex justify-center"
+                            animate={{ opacity: [0.5, 1, 0.5], scale: [0.98, 1, 0.98] }}
+                            transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>
+                    <div style={{
+                        width: '65%', height: '1.5px',
+                        background: 'linear-gradient(to right, transparent, rgba(129,140,248,0.9), rgba(167,139,250,1), rgba(129,140,248,0.9), transparent)',
+                        boxShadow: '0 0 60px 18px rgba(99,102,241,0.4), 0 0 120px 40px rgba(124,58,237,0.2)',
+                    }} />
                 </motion.div>
             </section>
 
-            {/* How It Works Section */}
-            <section id="how-it-works" className="py-32 px-6 relative">
+            {/* ══ HOW IT WORKS — WAVE PATH ══════════════ */}
+            <section id="how-it-works" className="py-20 px-6 relative" ref={howRef}>
+                {/* subtle bg glow */}
+                <div className="absolute inset-0 pointer-events-none"
+                     style={{ background: 'radial-gradient(ellipse 80% 60% at 50% 50%, rgba(99,102,241,0.04) 0%, transparent 70%)' }} />
+
                 <div className="max-w-7xl mx-auto">
-                    <motion.div 
-                        className="text-center mb-20"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-4xl md:text-5xl font-bold mb-4">How It Works</h2>
-                        <p className="text-gray-400 text-lg">Four steps to your personalized learning journey</p>
+                    <motion.div className="text-center mb-14"
+                                initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+                        <span style={{ ...sans, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.18em', color: '#818CF8', textTransform: 'uppercase' }}>Process</span>
+                        <h2 className="mt-3" style={{ ...serif, fontSize: 'clamp(2rem,4vw,3rem)', letterSpacing: '-0.01em' }}>How It Works</h2>
+                        <p className="mt-4 text-lg" style={dimTxt}>Four steps to your personalized learning journey</p>
                     </motion.div>
 
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {steps.map((step, i) => (
-                            <motion.div
-                                key={i}
-                                initial={{ opacity: 0, y: 30 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: i * 0.1 }}
-                                whileHover={{ y: -10 }}
-                                className="relative group"
-                            >
-                                <div className="absolute inset-0 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-2xl blur-xl opacity-0 group-hover:opacity-100 transition-opacity" />
-                                <div className="relative bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-sm hover:border-white/20 transition-all h-full">
-                                    <div className={`w-14 h-14 rounded-xl bg-gradient-to-r ${step.color} flex items-center justify-center mb-6 shadow-lg`}>
-                                        {step.icon}
-                                    </div>
-                                    <div className="text-xs font-bold text-cyan-400 mb-2">STEP {i + 1}</div>
-                                    <h3 className="text-xl font-bold mb-3">{step.title}</h3>
-                                    <p className="text-gray-400 text-sm leading-relaxed">{step.desc}</p>
-                                </div>
-                                {i < 3 && (
-                                    <div className="hidden lg:block absolute top-1/2 -right-3 transform -translate-y-1/2 z-10">
-                                        <ChevronRight className="w-6 h-6 text-gray-600" />
-                                    </div>
-                                )}
-                            </motion.div>
-                        ))}
-                    </div>
-                </div>
-            </section>
+                    {/* Wave container — overflow:visible so bottom labels aren't clipped */}
+                    <div className="relative" style={{ height: '220px', overflow: 'visible' }}>
+                        {/* Animated SVG wave path */}
+                        <WavePath inView={howInView} />
 
-            {/* Core Features Section */}
-            <section id="features" className="py-32 px-6 relative bg-white/[0.02]">
-                <div className="max-w-7xl mx-auto">
-                    <motion.div 
-                        className="text-center mb-20"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-4xl md:text-5xl font-bold mb-4">Core Features</h2>
-                        <p className="text-gray-400 text-lg">Everything you need to master new skills efficiently</p>
-                    </motion.div>
+                        {/* Step nodes — alternating top/bottom */}
+                        {steps.map((step, i) => {
+                            // X positions: ~10%, 33%, 60%, 90%
+                            const xPcts = ['9%', '32%', '58%', '88%'];
+                            // Y positions for circle center on the wave
+                            // wave goes: bottom(160) → top(40) → bottom(160) → top(40)
+                            const yOnWave = i % 2 === 0 ? 160 : 40; // in viewBox coords (200 total)
+                            const pct = yOnWave / 200 * 100; // as % of container height
+                            const isTop = step.pos === 'top';
 
-                    {/* Inverted Triangle Layout for Features (4-2-1) */}
-                    <div className="flex flex-col gap-6">
-                        {/* Row 1: 4 Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                            {features.slice(0, 4).map((feature, i) => (
-                                <motion.div
-                                    key={i}
-                                    initial={{ opacity: 0, scale: 0.9 }}
-                                    whileInView={{ opacity: 1, scale: 1 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: i * 0.05 }}
-                                    whileHover={{ scale: 1.02, y: -5 }}
-                                    className="group relative"
-                                >
-                                    <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
-                                    <div className="relative bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-sm hover:border-cyan-500/30 hover:shadow-lg hover:shadow-cyan-500/10 transition-all h-full">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center mb-6 group-hover:from-blue-500/30 group-hover:to-purple-500/30 transition-all">
-                                            <div className="text-cyan-400">{feature.icon}</div>
-                                        </div>
-                                        <h3 className="text-lg font-bold mb-3 group-hover:text-cyan-400 transition-colors">{feature.title}</h3>
-                                        <p className="text-gray-400 text-sm leading-relaxed">{feature.desc}</p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-
-                        {/* Row 2: 2 Cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-4xl mx-auto w-full">
-                            {features.slice(4, 6).map((feature, i) => (
-                                <motion.div
-                                    key={i + 4}
-                                    initial={{ opacity: 0, scale: 0.9 }}
-                                    whileInView={{ opacity: 1, scale: 1 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: (i + 4) * 0.05 }}
-                                    whileHover={{ scale: 1.02, y: -5 }}
-                                    className="group relative"
-                                >
-                                    <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
-                                    <div className="relative bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-sm hover:border-cyan-500/30 hover:shadow-lg hover:shadow-cyan-500/10 transition-all h-full">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center mb-6 group-hover:from-blue-500/30 group-hover:to-purple-500/30 transition-all">
-                                            <div className="text-cyan-400">{feature.icon}</div>
-                                        </div>
-                                        <h3 className="text-lg font-bold mb-3 group-hover:text-cyan-400 transition-colors">{feature.title}</h3>
-                                        <p className="text-gray-400 text-sm leading-relaxed">{feature.desc}</p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-
-                        {/* Row 3: 1 Card */}
-                        <div className="max-w-md mx-auto w-full">
-                            {features.slice(6, 7).map((feature, i) => (
-                                <motion.div
-                                    key={i + 6}
-                                    initial={{ opacity: 0, scale: 0.9 }}
-                                    whileInView={{ opacity: 1, scale: 1 }}
-                                    viewport={{ once: true }}
-                                    transition={{ delay: (i + 6) * 0.05 }}
-                                    whileHover={{ scale: 1.02, y: -5 }}
-                                    className="group relative"
-                                >
-                                    <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
-                                    <div className="relative bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-sm hover:border-cyan-500/30 hover:shadow-lg hover:shadow-cyan-500/10 transition-all h-full text-center">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center mb-6 group-hover:from-blue-500/30 group-hover:to-purple-500/30 transition-all mx-auto">
-                                            <div className="text-cyan-400">{feature.icon}</div>
-                                        </div>
-                                        <h3 className="text-lg font-bold mb-3 group-hover:text-cyan-400 transition-colors">{feature.title}</h3>
-                                        <p className="text-gray-400 text-sm leading-relaxed">{feature.desc}</p>
-                                    </div>
-                                </motion.div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-
-            {/* Future Vision Section */}
-            <section className="py-32 px-6 relative bg-gradient-to-b from-transparent via-purple-900/10 to-transparent">
-                <div className="max-w-7xl mx-auto">
-                    <motion.div 
-                        className="text-center mb-20"
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-4xl md:text-5xl font-bold mb-4">Future Vision</h2>
-                        <p className="text-gray-400 text-lg">Expanding your AI-powered career toolkit</p>
-                    </motion.div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        {futureFeatures.map((feature, i) => {
-                            // Define col-spans for "puzzled" look
-                            const spans = [
-                                "md:col-span-2", // Item 1
-                                "md:col-span-1", // Item 2
-                                "md:col-span-1", // Item 3
-                                "md:col-span-2", // Item 4
-                                "md:col-span-3"  // Item 5
-                            ];
-                            
                             return (
                                 <motion.div
                                     key={i}
-                                    initial={{ opacity: 0, y: 30 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true }}
-                                    transition={{ duration: 0.6, delay: i * 0.1 }}
-                                    className={`group relative ${spans[i]}`}
+                                    className="absolute flex flex-col items-center"
+                                    style={{
+                                        left: xPcts[i],
+                                        top: `${pct}%`,
+                                        transform: 'translate(-50%, -50%)',
+                                        zIndex: 10,
+                                    }}
+                                    initial={{ opacity: 0, scale: 0.5 }}
+                                    animate={howInView ? { opacity: 1, scale: 1 } : { opacity: 0, scale: 0.5 }}
+                                    transition={{ duration: 0.5, delay: 0.3 + i * 0.4, ease: 'backOut' }}
                                 >
-                                    <div className="absolute inset-0 bg-gradient-to-r from-purple-600/10 to-blue-600/10 rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity blur-xl" />
-                                    <div className="relative bg-white/5 border border-white/10 rounded-2xl p-8 backdrop-blur-sm hover:border-purple-500/30 transition-all h-full">
-                                        <div className="absolute top-4 right-4">
-                                            <span className="px-2 py-1 rounded bg-purple-500/10 text-purple-400 text-xs font-semibold tracking-wider uppercase">
-                                                {feature.status}
-                                            </span>
-                                        </div>
-                                        <div className="text-cyan-400 font-bold text-sm mb-2">{feature.date}</div>
-                                        <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center mb-6 text-purple-400 group-hover:scale-110 transition-transform">
-                                            {feature.icon}
-                                        </div>
-                                        <h3 className="text-xl font-bold mb-3">{feature.title}</h3>
-                                        <p className="text-gray-400 text-sm leading-relaxed max-w-md">{feature.desc}</p>
+                                    {/* Label card — above or below the dot */}
+                                    <div
+                                        className={`absolute flex flex-col items-center text-center w-36`}
+                                        style={isTop
+                                            ? { bottom: 'calc(100% + 12px)', left: '50%', transform: 'translateX(-50%)' }
+                                            : { top: 'calc(100% + 12px)',    left: '50%', transform: 'translateX(-50%)' }
+                                        }
+                                    >
+                                        <span style={{ ...sans, fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.14em', color: step.color, textTransform: 'uppercase' }}>
+                                            STEP 0{i + 1}
+                                        </span>
+                                        <span className="mt-0.5 font-semibold text-sm leading-tight text-white"
+                                              style={sans}>{step.title}</span>
+                                        <span className="mt-1 text-xs leading-snug hidden md:block"
+                                              style={{ color: 'rgba(255,255,255,0.4)', ...sans }}>{step.desc}</span>
+                                    </div>
+
+                                    {/* Circle node */}
+                                    <div
+                                        className="w-16 h-16 rounded-full flex items-center justify-center relative"
+                                        style={{
+                                            background: `radial-gradient(circle at 35% 35%, ${step.color}dd, ${step.color}88)`,
+                                            boxShadow: `0 0 0 4px rgba(7,7,28,1), 0 0 0 6px ${step.color}55, 0 0 30px 8px ${step.glow}`,
+                                            border: `1.5px solid ${step.color}99`,
+                                        }}
+                                    >
+                                        <div style={{ color: '#fff' }}>{step.icon}</div>
+
+                                        {/* Pulse ring */}
+                                        <motion.div
+                                            className="absolute inset-0 rounded-full"
+                                            style={{ border: `2px solid ${step.color}`, opacity: 0 }}
+                                            animate={{ scale: [1, 1.6, 1.6], opacity: [0.6, 0, 0] }}
+                                            transition={{ duration: 2.5, repeat: Infinity, delay: i * 0.6 }}
+                                        />
                                     </div>
                                 </motion.div>
                             );
@@ -670,8 +445,274 @@ const Landing = () => {
                 </div>
             </section>
 
+            {/* ══ CORE FEATURES ════════════════════════ */}
+            <section id="features" className="py-32 px-6 relative">
+                {/* faint grid lines */}
+                <div className="absolute inset-0 pointer-events-none opacity-20"
+                     style={{ backgroundImage: 'linear-gradient(rgba(129,140,248,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(129,140,248,0.08) 1px, transparent 1px)', backgroundSize: '60px 60px' }} />
+
+                <div className="max-w-7xl mx-auto relative">
+                    <motion.div className="text-center mb-24"
+                                initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+                        <span style={{ ...sans, fontSize: '0.75rem', fontWeight: 700, letterSpacing: '0.2em', color: '#818CF8', textTransform: 'uppercase' }}>Capabilities</span>
+                        <h2 className="mt-4" style={{ ...serif, fontSize: 'clamp(2.2rem,5vw,3.5rem)', letterSpacing: '-0.02em' }}>Focused Learning, Accelerated.</h2>
+                    </motion.div>
+
+                    {/* Clean Minimal Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        {features.slice(0, 6).map((f, i) => (
+                            <motion.div 
+                                key={f.title}
+                                className="group relative p-8 rounded-[32px] transition-all duration-500"
+                                style={{ 
+                                    background: 'rgba(255,255,255,0.02)', 
+                                    border: '1px solid rgba(255,255,255,0.05)',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    alignItems: 'center',
+                                    textAlign: 'center'
+                                }}
+                                initial={{ opacity: 0, y: 20 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ duration: 0.6, delay: i * 0.1 }}
+                                whileHover={{ y: -8, backgroundColor: 'rgba(255,255,255,0.04)', borderColor: 'rgba(99,102,241,0.2)' }}
+                            >
+                                {/* Glowing dot background effect on hover */}
+                                <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none"
+                                     style={{ 
+                                         background: `radial-gradient(circle at center, ${f.accent}10 0%, transparent 70%)`,
+                                         borderRadius: '32px'
+                                     }} />
+
+                                <div className="w-16 h-16 rounded-2xl flex items-center justify-center mb-8 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-3"
+                                     style={{ background: `${f.accent}10`, border: `1px solid ${f.accent}20` }}>
+                                    <div style={{ color: f.accent }}>{f.icon}</div>
+                                </div>
+
+                                <h3 className="text-xl mb-3 font-medium" style={serif}>{f.title}</h3>
+                                <p className="text-sm leading-relaxed opacity-40 group-hover:opacity-70 transition-opacity duration-300" style={sans}>
+                                    {f.desc}
+                                </p>
+                            </motion.div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            {/* ══ FUTURE VISION — TIMELINE ═════════════ */}
+            <FutureVisionSection futureFeatures={futureFeatures} serif={serif} sans={sans} dimTxt={dimTxt} />
 
         </div>
+    );
+};
+
+/* ─────────────────────────────────────────────
+   Animated vertical SVG timeline line
+───────────────────────────────────────────── */
+const TimelineSVG = ({ inView, totalHeight }) => (
+    <svg
+        className="absolute left-1/2 top-0 pointer-events-none"
+        style={{ transform: 'translateX(-50%)', width: '4px', height: `${totalHeight}px`, overflow: 'visible', zIndex: 0 }}
+        viewBox={`0 0 4 ${totalHeight}`}
+        fill="none"
+    >
+        <defs>
+            <linearGradient id="tlGrad" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+                <stop offset="0%"   stopColor="rgba(99,102,241,0)"   />
+                <stop offset="20%"  stopColor="#818CF8" />
+                <stop offset="80%"  stopColor="#A78BFA" />
+                <stop offset="100%" stopColor="rgba(167,139,250,0)" />
+            </linearGradient>
+            <filter id="tlGlow">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+        </defs>
+        {/* static faint track */}
+        <line x1="2" y1="0" x2="2" y2={totalHeight} stroke="rgba(129,140,248,0.1)" strokeWidth="2" />
+        {/* animated draw */}
+        <motion.line
+            x1="2" y1="0" x2="2" y2={totalHeight}
+            stroke="url(#tlGrad)"
+            strokeWidth="2"
+            filter="url(#tlGlow)"
+            strokeLinecap="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={inView ? { pathLength: 1, opacity: 1 } : { pathLength: 0, opacity: 0 }}
+            transition={{ duration: 1.6, ease: 'easeInOut', delay: 0.2 }}
+        />
+        {/* travelling spark */}
+        {inView && (
+            <motion.circle
+                cx="2" cy="0" r="4"
+                fill="#818CF8"
+                filter="url(#tlGlow)"
+                initial={{ cy: 0, opacity: 1 }}
+                animate={{ cy: totalHeight, opacity: [1, 1, 0] }}
+                transition={{ duration: 1.6, ease: 'easeInOut', delay: 0.2 }}
+            />
+        )}
+    </svg>
+);
+
+/* ─────────────────────────────────────────────
+   Future Vision Section Component
+───────────────────────────────────────────── */
+const FutureVisionSection = ({ futureFeatures, serif, sans, dimTxt }) => {
+    const sectionInViewRef = useRef(null);
+    const inView           = useInView(sectionInViewRef, { once: true, margin: '-80px' });
+    const listRef          = useRef(null);
+    const [listH, setListH] = useState(800);
+
+    // Measure actual rendered height of the flex list so the SVG line spans it exactly
+    useEffect(() => {
+        if (!listRef.current) return;
+        const update = () => setListH(listRef.current.offsetHeight);
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(listRef.current);
+        return () => ro.disconnect();
+    }, []);
+
+    return (
+        <section className="py-32 px-6 relative overflow-hidden"
+                 style={{ background: 'linear-gradient(to bottom, transparent, rgba(99,102,241,0.05), transparent)' }}>
+
+            {/* ── Ambient floating orbs ── */}
+            {[
+                { w:400, h:400, top:'10%',  left:'5%',  color:'rgba(99,102,241,0.07)',  dur:18 },
+                { w:320, h:320, top:'40%',  right:'8%', color:'rgba(167,139,250,0.07)', dur:22 },
+                { w:280, h:280, top:'70%',  left:'15%', color:'rgba(6,182,212,0.05)',   dur:26 },
+            ].map((orb, i) => (
+                <motion.div key={i}
+                    className="absolute rounded-full pointer-events-none"
+                    style={{ width: orb.w, height: orb.h, top: orb.top, left: orb.left, right: orb.right,
+                             background: `radial-gradient(circle, ${orb.color}, transparent 70%)`,
+                             filter: 'blur(60px)' }}
+                    animate={{ y: [0, -30, 0], x: [0, 20, 0], scale: [1, 1.08, 1] }}
+                    transition={{ duration: orb.dur, repeat: Infinity, ease: 'easeInOut', delay: i * 4 }}
+                />
+            ))}
+
+            <div className="max-w-4xl mx-auto relative">
+                <motion.div className="text-center mb-20"
+                            initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
+                    <motion.span
+                        style={{ fontFamily: '"Inter",sans-serif', fontSize: '0.75rem', fontWeight: 700,
+                                 letterSpacing: '0.18em', color: '#A78BFA', textTransform: 'uppercase' }}
+                        initial={{ opacity: 0, letterSpacing: '0.3em' }}
+                        whileInView={{ opacity: 1, letterSpacing: '0.18em' }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.7 }}>
+                        Roadmap
+                    </motion.span>
+                    <h2 className="mt-3" style={{ ...serif, fontSize: 'clamp(2rem,4vw,3rem)', letterSpacing: '-0.01em' }}>Future Vision</h2>
+                    <p className="mt-4 text-lg" style={dimTxt}>Expanding your AI-powered career toolkit</p>
+                </motion.div>
+
+                {/* Timeline */}
+                <div className="relative" ref={sectionInViewRef}>
+                    <TimelineSVG inView={inView} totalHeight={listH} />
+
+                    <div className="flex flex-col gap-10" ref={listRef}>
+                        {futureFeatures.map((f, i) => {
+                            const isLeft = i % 2 === 0;
+                            return (
+                                <motion.div
+                                    key={i}
+                                    className={`flex items-center gap-6 ${isLeft ? 'flex-row' : 'flex-row-reverse'}`}
+                                    initial={{ opacity: 0, x: isLeft ? -60 : 60, y: 20 }}
+                                    animate={inView ? { opacity: 1, x: 0, y: 0 } : {}}
+                                    transition={{ duration: 0.65, delay: 0.3 + i * 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                >
+                                    {/* ── Card ── */}
+                                    <motion.div
+                                        className="flex-1 group relative rounded-2xl overflow-hidden cursor-default"
+                                        style={{ maxWidth: '44%' }}
+                                        whileHover={{ y: -4, scale: 1.02 }}
+                                        transition={{ duration: 0.25 }}
+                                    >
+                                        {/* base bg */}
+                                        <div className="absolute inset-0 rounded-2xl"
+                                             style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }} />
+
+                                        {/* hover colour wash */}
+                                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-400 rounded-2xl"
+                                             style={{ background: `linear-gradient(135deg, ${f.color}20 0%, transparent 65%)`,
+                                                      border: `1px solid ${f.color}35`, boxShadow: `0 0 40px 0px ${f.color}20` }} />
+
+                                        {/* shimmer sweep on hover */}
+                                        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 pointer-events-none overflow-hidden rounded-2xl"
+                                             style={{ transition: 'opacity 0.3s' }}>
+                                            <motion.div
+                                                className="absolute inset-0"
+                                                style={{
+                                                    background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.06) 50%, transparent 60%)',
+                                                    backgroundSize: '200% 100%',
+                                                }}
+                                                animate={{ backgroundPosition: ['-100% 0', '200% 0'] }}
+                                                transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.6, ease: 'easeInOut' }}
+                                            />
+                                        </div>
+
+                                        {/* content */}
+                                        <div className="relative p-6">
+                                            <div className="flex items-center justify-between mb-3">
+                                                <div className="flex items-center gap-2.5">
+                                                    <motion.div
+                                                        className="w-9 h-9 rounded-xl flex items-center justify-center"
+                                                        style={{ background: `${f.color}18`, border: `1px solid ${f.color}30` }}
+                                                        whileHover={{ rotate: [0, -8, 8, 0], scale: 1.1 }}
+                                                        transition={{ duration: 0.4 }}>
+                                                        <div style={{ color: f.color }}>{f.icon}</div>
+                                                    </motion.div>
+                                                    <span style={{ fontFamily: '"Inter",sans-serif', fontSize: '0.7rem', fontWeight: 700, color: f.color, letterSpacing: '0.08em' }}>{f.date}</span>
+                                                </div>
+                                                <motion.span
+                                                    className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                                                    style={{ background: `${f.color}12`, color: f.color, border: `1px solid ${f.color}22`,
+                                                             fontFamily: '"Inter",sans-serif' }}
+                                                    animate={{ boxShadow: [`0 0 0px ${f.color}00`, `0 0 8px ${f.color}55`, `0 0 0px ${f.color}00`] }}
+                                                    transition={{ duration: 2.5, repeat: Infinity, delay: i * 0.5 }}>
+                                                    {f.status}
+                                                </motion.span>
+                                            </div>
+                                            <h3 className="text-base mb-1.5" style={serif}>{f.title}</h3>
+                                            <p className="text-sm leading-relaxed" style={dimTxt}>{f.desc}</p>
+                                        </div>
+                                    </motion.div>
+
+                                    {/* ── Center node ── */}
+                                    <div className="flex-shrink-0 relative z-10 flex items-center justify-center" style={{ width: 28, height: 28 }}>
+                                        {/* outer pulse rings */}
+                                        {[1, 2].map(ring => (
+                                            <motion.div key={ring}
+                                                className="absolute rounded-full"
+                                                style={{ border: `1.5px solid ${f.color}`, width: 28, height: 28 }}
+                                                animate={{ scale: [1, 1.8 + ring * 0.4], opacity: [0.5, 0] }}
+                                                transition={{ duration: 2, repeat: Infinity, delay: ring * 0.6 + i * 0.3, ease: 'easeOut' }}
+                                            />
+                                        ))}
+                                        {/* dot */}
+                                        <motion.div
+                                            className="w-4 h-4 rounded-full"
+                                            style={{ background: f.color, boxShadow: `0 0 0 2.5px rgba(7,7,28,1), 0 0 0 4px ${f.color}55, 0 0 16px 3px ${f.color}55` }}
+                                            initial={{ scale: 0 }}
+                                            animate={inView ? { scale: 1 } : { scale: 0 }}
+                                            transition={{ duration: 0.45, delay: 0.3 + i * 0.18, ease: 'backOut' }}
+                                        />
+                                    </div>
+
+                                    {/* Spacer */}
+                                    <div className="flex-1" style={{ maxWidth: '44%' }} />
+                                </motion.div>
+                            );
+                        })}
+                    </div>
+                </div>
+            </div>
+        </section>
     );
 };
 

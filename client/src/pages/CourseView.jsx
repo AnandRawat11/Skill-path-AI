@@ -14,7 +14,7 @@ const CourseView = () => {
     useEffect(() => {
         const fetchCourse = async () => {
             try {
-                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
                 const userInfo = JSON.parse(localStorage.getItem('userInfo'));
                 const { data } = await axios.get(`${API_BASE}/courses/${courseId}`, {
                     headers: { Authorization: `Bearer ${userInfo.token}` }
@@ -31,7 +31,7 @@ const CourseView = () => {
 
     const handleStatusUpdate = async (moduleIndex, newStatus) => {
         try {
-            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
             const userInfo = JSON.parse(localStorage.getItem('userInfo'));
             const { data } = await axios.put(`${API_BASE}/courses/update-module`, {
                 courseId,

@@ -19,7 +19,7 @@ const QuizView = () => {
     useEffect(() => {
         const fetchOrGenerateQuiz = async () => {
             try {
-                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
                 const userInfo = JSON.parse(localStorage.getItem('userInfo'));
                 const config = { headers: { Authorization: `Bearer ${userInfo.token}` } };
 
@@ -75,7 +75,7 @@ const QuizView = () => {
         setShowResults(true);
 
         try {
-            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
             const userInfo = JSON.parse(localStorage.getItem('userInfo'));
             await axios.put(`${API_BASE}/courses/update-quiz`, {
                 courseId,

@@ -9,6 +9,7 @@ import CourseGeneration from './pages/CourseGeneration';
 import Dashboard from './pages/Dashboard';
 import Landing from './pages/Landing';
 import Profile from './pages/Profile';
+import EditProfile from './pages/EditProfile';
 import CourseView from './pages/CourseView';
 import ModuleView from './pages/ModuleView';
 import Community from './pages/Community';
@@ -24,6 +25,7 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/new-course" element={<NewCourse />} />
         <Route path="/test/:courseId" element={<DiagnosticTest />} />
         <Route path="/skill-gap/:courseId" element={<SkillGapAnalysis />} />

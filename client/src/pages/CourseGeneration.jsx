@@ -15,7 +15,7 @@ const CourseGeneration = () => {
     useEffect(() => {
         const fetchStructure = async () => {
             try {
-                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
                 const userInfo = JSON.parse(localStorage.getItem('userInfo'));
                 const { data } = await axios.post(`${API_BASE}/courses/${courseId}/generate-structure`, {}, {
                     headers: { Authorization: `Bearer ${userInfo.token}` }
@@ -33,7 +33,7 @@ const CourseGeneration = () => {
     const handleEnroll = async () => {
         setEnrolling(true);
         try {
-            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
             const userInfo = JSON.parse(localStorage.getItem('userInfo'));
             await axios.post(`${API_BASE}/courses/${courseId}/enroll`, {}, {
                 headers: { Authorization: `Bearer ${userInfo.token}` }

@@ -1,15 +1,7 @@
-import { BedrockRuntimeClient, InvokeModelCommand } from "@aws-sdk/client-bedrock-runtime";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 import Course from '../models/Course.js';
 import User from '../models/User.js';
 import axios from 'axios';
-
-const client = new BedrockRuntimeClient({
-    region: process.env.AWS_REGION || "us-east-1",
-    credentials: {
-        accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-    },
-});
 
 const parseAIResponse = (text) => {
     try {
@@ -34,33 +26,18 @@ const parseAIResponse = (text) => {
     }
 };
 
-const callBedrock = async (prompt) => {
-    const modelId = "meta.llama3-8b-instruct-v1:0";
-
-    // Llama 3.2 prompt format
-    const formattedPrompt = `<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\n${prompt}<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n`;
-
-    const body = JSON.stringify({
-        prompt: formattedPrompt,
-        max_gen_len: 2048,
-        temperature: 0.5,
-        top_p: 0.9,
-    });
-
-    const command = new InvokeModelCommand({
-        modelId,
-        body,
-        contentType: "application/json",
-        accept: "application/json",
-    });
+const callGemini = async (prompt) => {
+    if (!process.env.GEMINI_API_KEY) {
+        throw new Error("GEMINI_API_KEY is missing. Please add it to your .env file.");
+    }
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({ model: "gemini-flash-lite-latest" });
 
     try {
-        const response = await client.send(command);
-        const result = JSON.parse(new TextDecoder().decode(response.body));
-        // Llama 3 on Bedrock returns the result in the 'generation' field
-        return parseAIResponse(result.generation);
+        const result = await model.generateContent(prompt);
+        return parseAIResponse(result.response.text());
     } catch (error) {
-        console.error("Bedrock Error:", error);
+        console.error("Gemini Error:", error);
         throw error;
     }
 };
@@ -82,7 +59,7 @@ export const generateDiagnosticTest = async (req, res) => {
         Return ONLY a JSON array of objects.
         Format: [{"question": "...", "options": ["...", "..."], "answer": "...", "difficulty": "...", "skill": "..."}]`;
 
-        const diagnosticTest = await callBedrock(prompt);
+        const diagnosticTest = await callGemini(prompt);
 
         const course = await Course.create({
             userId: req.user._id,
@@ -118,7 +95,7 @@ export const analyzeSkillGap = async (req, res) => {
         Return ONLY a JSON object with fields: score, skillLevel, missingSkills, knownSkills.`;
 
         console.log("Analyzing Skill Gap with prompt...");
-        const aiResults = await callBedrock(prompt);
+        const aiResults = await callGemini(prompt);
         console.log("AI Analysis Analysis Results:", aiResults);
         course.diagnosticResults = aiResults;
 
@@ -164,8 +141,8 @@ export const generateCourseStructure = async (req, res) => {
           "status": "pending"
         }`;
 
-        console.log("Sending prompt to Bedrock for structure generation...");
-        const aiResponse = await callBedrock(prompt);
+        console.log("Sending prompt to Gemini for structure generation...");
+        const aiResponse = await callGemini(prompt);
         console.log("Structure AI Response received and parsed.");
 
         course.structure = aiResponse;
@@ -321,24 +298,15 @@ export const generateModuleContent = async (req, res) => {
 
         console.log(`Generating detailed content for ${course.courseName} -> ${module.topic}`);
         
-        // Custom wrapper for bedrock since the existing one expects JSON parsing
-        const formattedPrompt = `<|begin_of_text|><|start_header_id|>user<|end_header_id|>\n\n${prompt}<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n`;
+        if (!process.env.GEMINI_API_KEY) {
+            throw new Error("GEMINI_API_KEY is missing. Please add it to your .env file.");
+        }
         
-        const command = new InvokeModelCommand({
-            modelId: "meta.llama3-8b-instruct-v1:0",
-            body: JSON.stringify({
-                prompt: formattedPrompt,
-                max_gen_len: 2048,
-                temperature: 0.5,
-                top_p: 0.9,
-            }),
-            contentType: "application/json",
-            accept: "application/json",
-        });
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+        const modelObj = genAI.getGenerativeModel({ model: "gemini-flash-lite-latest" });
 
-        const response = await client.send(command);
-        const result = JSON.parse(new TextDecoder().decode(response.body));
-        const markdown = result.generation.trim();
+        const result = await modelObj.generateContent(prompt);
+        const markdown = result.response.text().trim();
 
         // Save text to cache
         if (!module.content) module.content = {};
@@ -416,7 +384,7 @@ export const generateChapterQuiz = async (req, res) => {
 
         console.log(`Generating Chapter Quiz for course ${courseId}, stage: ${stageName}`);
         
-        const quizQuestions = await callBedrock(prompt);
+        const quizQuestions = await callGemini(prompt);
 
         // check if quiz already exists for stage to avoid duplicates
         const existingQuizIndex = course.chapterQuizzes.findIndex(q => q.stage === stageName);

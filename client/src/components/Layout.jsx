@@ -18,7 +18,6 @@ const Layout = ({ children }) => {
     const navItems = [
         { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
         { name: 'New Course', path: '/new-course', icon: BookOpen },
-        { name: 'Enrolled Courses', path: '/enrolled-courses', icon: BookOpen },
         { name: 'Community', path: '/community', icon: Users },
         { name: 'Jobs', path: '/jobs', icon: Briefcase },
         { name: 'Profile', path: '/profile', icon: User },
@@ -28,8 +27,8 @@ const Layout = ({ children }) => {
         <div className="min-h-screen bg-[#0B0F1A] text-white flex flex-col md:flex-row overflow-hidden relative">
             {/* Mobile Top Bar */}
             <div className="md:hidden flex items-center justify-between p-4 glass border-b border-white/10 z-20">
-                <div className="flex items-center gap-2 font-bold text-xl tracking-tight">
-                    <div className="w-8 h-8 md:hidden bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/25"></div>
+                <div className="flex items-center gap-2 font-bold text-xl tracking-tight cursor-pointer" onClick={() => navigate('/')}>
+                    <img src="/favicon.svg" alt="SkillPath AI" className="w-8 h-8" />
                     SkillPath <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">AI</span>
                 </div>
                 <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 text-gray-300 hover:text-white glass rounded-lg border-white/10">
@@ -56,8 +55,8 @@ const Layout = ({ children }) => {
             <nav className={`w-64 glass border-r border-white/10 p-6 flex flex-col fixed h-full z-30 transition-transform duration-300 ease-in-out ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
                 
                 {/* Desktop Logo (hidden on mobile) */}
-                <div className="hidden md:flex items-center gap-2 mb-10 px-2 group cursor-pointer" onClick={() => navigate('/dashboard')}>
-                    <div className="w-8 h-8 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-500/25 group-hover:shadow-blue-500/40 transition-all"></div>
+                <div className="hidden md:flex items-center gap-2 mb-10 px-2 group cursor-pointer" onClick={() => navigate('/')}>
+                    <img src="/favicon.svg" alt="SkillPath AI" className="w-8 h-8 group-hover:scale-110 transition-transform" />
                     <h2 className="text-2xl font-bold tracking-tight">SkillPath <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400">AI</span></h2>
                 </div>
 

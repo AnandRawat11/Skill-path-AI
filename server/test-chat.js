@@ -13,7 +13,7 @@ const testChat = async () => {
 
     try {
         console.log("Simulating AI Mentor request...");
-        const response = await axios.post('http://localhost:5000/api/courses/ask-mentor',
+        const response = await axios.post('http://localhost:5001/api/courses/ask-mentor',
             { question: "Hello", context: "Testing" },
             { headers: { Authorization: `Bearer ${token}` } }
         );

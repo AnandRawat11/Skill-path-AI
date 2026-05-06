@@ -15,7 +15,7 @@ const EnrolledCourses = () => {
     useEffect(() => {
         const fetchEnrolledCourses = async () => {
             try {
-                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+                const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
                 const userInfo = JSON.parse(localStorage.getItem('userInfo'));
                 if (!userInfo || !userInfo.token) {
                     navigate('/login');
@@ -45,7 +45,7 @@ const EnrolledCourses = () => {
 
         try {
             setDropping(courseId);
-            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+            const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api';
             const userInfo = JSON.parse(localStorage.getItem('userInfo'));
 
             await axios.delete(`${API_BASE}/courses/${courseId}/drop`, {
